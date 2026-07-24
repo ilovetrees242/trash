@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdbool.h>
 #include <errno.h>
 #include <pwd.h>
 #include <unistd.h>
@@ -7,7 +8,9 @@
 
 #include "utils.h"
 
-bool runBuiltIn(const char *cmd, char *args[]){
+char exitBuffer[3];
+
+void runBuiltIn(const char *cmd, char *args[]){
     struct passwd *pw = getpwuid(geteuid());
     const char *homedir = pw->pw_dir;
     if ( strcmp(cmd, "exit") == 0 ){
@@ -30,20 +33,28 @@ bool runBuiltIn(const char *cmd, char *args[]){
             }
             else {
                 chdir(args[1]);
-                switch(errno){
-                    case ENOENT:
-                        logErr("cd: no such file or directory");
-                        break;
-                    case EACCES:
-                        logErr("cd: permission denied");
-                        break;
-                }
+            }
+            if(errno != 0){
+                char buffer[256] = "";
+                snprintf(buffer, sizeof(buffer), "%s: %s", args[1], strerror(errno));
+                logErr(buffer);
+                snprintf(exitBuffer, sizeof(exitBuffer), "%d", errno);
+                setVarVal("?", exitBuffer);
             }
         }
         else
             chdir(homedir);
-        return true;
+
     }
-    else
-        return false;
+}
+bool checkIfBuiltIn(const char* cmd){
+    const char* builtins[] = {
+        "exit",
+        "cd"
+    };
+    for(int i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++){
+        if(strcmp(builtins[i], cmd) == 0)
+            return true;
+    }
+    return false;
 }

@@ -10,7 +10,6 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 
-#include "builtins.h"
 #include "utils.h"
 
 char *cmd;
@@ -18,29 +17,17 @@ char *args[128] = {};
 char *tok = "";
 char buffer[128] = "";
 
-void splitArgs(const char data[]){
-    if ( strcmp(data, "") == 0 ) return;
-    int counter = 0;
-    const char delimiters[] = " ";
-    strcpy(buffer, data);
-    tok = strtok(buffer, delimiters);
-    for(int i = 0; i < 128; i++){
-        args[i] = NULL;
-    }
-    while (tok != NULL){
-        args[counter] = tok;
-        counter++;
-        tok = strtok(NULL, delimiters);
-    }
-    cmd = args[0];
-}
 int main(){
-    char *input;
-    char wd[256];
-    char prompt[384] = "";
-    struct passwd *pw = getpwuid(geteuid());
+
+    int         status;
+    struct      passwd *pw = getpwuid(geteuid());
+    char        wd[256];
+    char        prompt[384] = "";
+    char        *input;
     const char* user = pw->pw_name;
     const char* homedir = pw->pw_dir;
+    bool        bRan;
+    
     while ( true ) {
         getcwd(wd, 256);
         if (strstr(wd, homedir) != NULL){
@@ -53,30 +40,21 @@ int main(){
             strcat(wd, buffer);
         }
         snprintf(prompt, sizeof(prompt), "[ %s | %s ]$ ", user, wd);
+
+        bRan = false;
         input = readline(prompt);
+
         if ( input == NULL )
             break;
-        if ( input == "" )
+        else if ( input == "" || input[0] == '\n' )
             continue;
-        if ( input != NULL )
+        else
             add_history(input);
+            
+        input = parseInput(strdup(input));
 
-        splitArgs(input);
+        execute(input);
 
-        bool bRan = runBuiltIn(cmd, args);
-        if ( bRan ) continue;
-
-        pid_t pid = fork();
-        if ( pid == 0 ){
-            execvp(cmd, args);
-            if (errno == 2){
-                logErr("command not found");
-                exit(127);
-            }
-        }
-        else {
-            wait(NULL);
-        }
         free(input);
         memset(prompt, '\0', sizeof(prompt));
     }
