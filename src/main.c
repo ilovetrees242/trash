@@ -16,29 +16,24 @@ char *cmd;
 char *args[128] = {};
 char *tok = "";
 char buffer[128] = "";
+char *shellName = "";
 
-int main(){
+extern char* user;
+
+int main(int argc, char *argv[]){
 
     int         status;
-    struct      passwd *pw = getpwuid(geteuid());
     char        wd[256];
     char        prompt[384] = "";
     char        *input;
-    const char* user = pw->pw_name;
-    const char* homedir = pw->pw_dir;
     bool        bRan;
+
+    shellName = argv[0];
     
+    initVariables();
+
     while ( true ) {
         getcwd(wd, 256);
-        if (strstr(wd, homedir) != NULL){
-            char buffer[256];
-            wd[0] = '~';
-            strncpy(buffer, wd + strlen(homedir), strlen(wd));
-            for(int i = 1; i < 256 - 1; i++){
-                wd[i] = '\0';
-            }
-            strcat(wd, buffer);
-        }
         snprintf(prompt, sizeof(prompt), "[ %s | %s ]$ ", user, wd);
 
         bRan = false;

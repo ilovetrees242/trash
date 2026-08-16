@@ -1,9 +1,16 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "types.h"
 
-Var Variables[256] = { NULL };
+#define MAXVARS 65536
+
+Var Variables[MAXVARS] = { NULL };
+
+int hash(int key){
+    return key % MAXVARS;
+}
 
 int getUnoccupiedIndex(){
     for(int i = 0; i < sizeof(Variables) / sizeof(Var); i++){
@@ -22,6 +29,9 @@ int getVarNameIndex(const char* varName){
 }
 
 char* getVarVal(const char* varName){
+    if(getenv(varName) != NULL)
+        return getenv(varName);
+
     for(int i = 0; i < sizeof(Variables) / sizeof(Var); i++){
         if(Variables[i].name != NULL){
             if(strcmp(Variables[i].name, varName) == 0){
@@ -31,7 +41,7 @@ char* getVarVal(const char* varName){
     }
     return NULL;
 }
-void setVarVal(const char* varName, const char* varVal){
+int setVarVal(const char* varName, const char* varVal){
     int index = getVarNameIndex(varName);
 
     if(index == -1)
@@ -40,5 +50,20 @@ void setVarVal(const char* varName, const char* varVal){
     if(index != -1){
         Variables[index].name = strdup(varName);
         Variables[index].value = strdup(varVal);
+        return 0;
+    }
+    else
+        return 1;
+}
+int unsetVar(const char* varName){
+    int index = getVarNameIndex(varName);
+
+    if(index == -1)
+        return 1;
+
+    if(index != -1){
+        Variables[index].name = NULL;
+        Variables[index].value = NULL;
+        return 0;
     }
 }

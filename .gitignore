@@ -1,2 +1,15 @@
 *.o
 trash
+*.in
+config.status
+aclocal.m4
+autom4te.cache/
+missing
+compile
+depcomp
+install-sh
+.deps
+a.out
+config.log
+configure~
+Makefile
