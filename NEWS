@@ -1,0 +1,4 @@
+August 13 2026: Added logical AND and OR, and added redundant files to .gitignore
+&&: Runs multiple commands only if the preceeding commands exit successfully
+||: Runs proceeding command only if preceeding command does NOT exit successfully
+

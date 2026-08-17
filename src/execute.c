@@ -26,9 +26,9 @@ void parseTokens(char input[]);
 
 void execute(const char* input){ 
     int status;
-    char buffer[3]; 
-    char errbuffer[256];
-    
+    char exitBuffer[4] = ""; 
+    char errBuffer[256] = "";
+   
     parseTokens(strdup(input));
     // mkdir -p test && cd test
     for(int i = 0; cmds[i].cmd != NULL; i++){
@@ -37,18 +37,25 @@ void execute(const char* input){
             if ( pid == 0 ){
                 execvp(cmds[i].cmd, cmds[i].args);
                 if(errno == 2){
-                    snprintf(errbuffer, sizeof(errbuffer), "%s: command not found", cmds[i].cmd);
-                    logErr(errbuffer);
+                    snprintf(errBuffer, sizeof(errBuffer), "%s: command not found", cmds[i].cmd);
+                    logErr(errBuffer);
                     exit(127);
                 }
             }
             else {
                 waitpid(pid, &status, 0);
                 if(WIFEXITED(status)){
-                    snprintf(buffer, sizeof(buffer), "%d", WEXITSTATUS(status));
-                    setVarVal("?", buffer);
+                    snprintf(exitBuffer, sizeof(exitBuffer), "%d", WEXITSTATUS(status));
+                    setVarVal("?", exitBuffer);
+                    printf("%d\n", WEXITSTATUS(status));
+                    if(cmds[i].separator != NULL){
+                        if(strcmp(cmds[i].separator, "&&") == 0 && WEXITSTATUS(status) != 0 ||
+                           strcmp(cmds[i].separator, "||") == 0 && WEXITSTATUS(status) == 0
+                        )
+                            i++;
+                    }
                 }
-            }
+            }   
         }
     }
     for(int i = 0; assignments[i].name != NULL; i++){
@@ -92,10 +99,12 @@ void parseTokens(char input[]){
         while(tok != NULL){
             if(strcmp(tok, "&&") == 0){
                 cmds[cmdCounter].separator = "&&"; 
+                tok = strtok(NULL, delim);
                 break;
             }
             else if(strcmp(tok, "||") == 0){
                 cmds[cmdCounter].separator = "||";
+                tok = strtok(NULL, delim);
                 break;
             }
             cmds[cmdCounter].args[argCounter] = strdup(tok);

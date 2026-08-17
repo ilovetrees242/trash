@@ -8,8 +8,12 @@ missing
 compile
 depcomp
 install-sh
+configure
 .deps
 a.out
 config.log
 configure~
+COPYING
+INSTALL
 Makefile
+src/Makefile
