@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <readline/readline.h>
 #include <readline/history.h>
+#include <fcntl.h>
 
 #include "utils.h"
 
@@ -22,21 +23,36 @@ extern char* user;
 
 int main(int argc, char *argv[]){
 
-    int         status;
-    char        wd[256];
-    char        prompt[384] = "";
-    char        *input;
-    bool        bRan;
+    int     status;
+    int     scriptfd = -1;
+    char    wd[256];
+    char    prompt[384] = "";
+    char    *input;
+    bool    bRan;
 
     shellName = argv[0];
     
     initVariables();
 
-    while ( true ) {
-        getcwd(wd, 256);
-        snprintf(prompt, sizeof(prompt), "[ %s | %s ]$ ", user, wd);
+    if(argv[1] != NULL){
+        char line[256];
+        FILE *script = fopen(argv[1], "r+");
+        if(script == NULL)
+            logErr("error while opening file");
+        while(fgets(line, sizeof(line), script) != NULL){
+            line[strlen(line) - 1] = '\0';
+            execute(line);
+        }
+        fclose(script);
+        exit(0);
+    }
 
-        bRan = false;
+    while ( true ) {
+        if(scriptfd == -1){
+            getcwd(wd, 256);
+            snprintf(prompt, sizeof(prompt), "[ %s | %s ]$ ", user, wd);
+        }
+
         input = readline(prompt);
 
         if ( input == NULL )

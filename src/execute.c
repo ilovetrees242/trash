@@ -9,26 +9,18 @@
 #include "types.h"
 #include "utils.h"
 
-typedef struct Command {
-    char *cmd;
-    char *args[32];
-    char *separator;
-} Command;
-typedef struct Assignment {
-    char *name;
-    char *value;
-} Assignment;
-
-Command cmds[256];
-Assignment assignments[256];
-
-void parseTokens(char input[]);
-
 void execute(const char* input){ 
     int status;
     char exitBuffer[4] = ""; 
     char errBuffer[256] = "";
+
+    Command *cmds = getCommands();
+    Assignment *assignments = getAssignments();
+
    
+    if(input[0] == '\n' || input[0] == '\0')
+        return;
+
     parseTokens(strdup(input));
     // mkdir -p test && cd test
     for(int i = 0; cmds[i].cmd != NULL; i++){
@@ -47,12 +39,20 @@ void execute(const char* input){
                 if(WIFEXITED(status)){
                     snprintf(exitBuffer, sizeof(exitBuffer), "%d", WEXITSTATUS(status));
                     setVarVal("?", exitBuffer);
-                    printf("%d\n", WEXITSTATUS(status));
                     if(cmds[i].separator != NULL){
                         if(strcmp(cmds[i].separator, "&&") == 0 && WEXITSTATUS(status) != 0 ||
                            strcmp(cmds[i].separator, "||") == 0 && WEXITSTATUS(status) == 0
                         )
                             i++;
+                        else if(strcmp(cmds[i].separator, "|") == 0){
+                            int pipes = 0;
+                            for(int i = 0; i < sizeof(cmds[0]) / sizeof(cmds[0].separator); i++){
+                                if(strcmp(cmds[i].separator, "|") == 0){
+                                    pipes++;
+                                }
+                            }
+                            
+                        }
                     }
                 }
             }   
@@ -60,59 +60,5 @@ void execute(const char* input){
     }
     for(int i = 0; assignments[i].name != NULL; i++){
         setVarVal(assignments[i].name, assignments[i].value);
-    }
-}
-
-void parseTokens(char input[]){
-    /* Examples:
-     * cd /tmp && echo $PWD
-     * lsblk && dmesg && echo Done
-     * tar -xf tarball.tar.xz
-*/
-    // Typify the tokens
-    uint32_t cmdCounter = 0;
-    uint32_t argCounter = 0;
-    uint32_t asnCounter = 0;
-    const char delim[] = " ";
-    for(int i = 0; i < sizeof(cmds) / sizeof(cmds[0]); i++){
-        cmds[i].cmd = NULL;
-        cmds[i].separator = NULL;
-        for(int j = 0; j < sizeof(cmds[i].args) / sizeof(cmds[i].args[0]); j++)
-            cmds[i].args[j] = NULL;
-    }
-    
-    char *tok = strtok(input, " ");
-
-    while(tok != NULL){
-        if(strchr(tok, '=') != NULL){
-            char *s = strchr(tok, '=');
-            char *v = s + 1;
-            char n[256];
-            strncpy(n, tok, s - tok);
-            assignments[asnCounter].value = strdup(v);
-            assignments[asnCounter].name = strdup(n);
-            tok = strtok(NULL, delim);
-            continue;
-        }
-
-        cmds[cmdCounter].cmd=strdup(tok);
-        while(tok != NULL){
-            if(strcmp(tok, "&&") == 0){
-                cmds[cmdCounter].separator = "&&"; 
-                tok = strtok(NULL, delim);
-                break;
-            }
-            else if(strcmp(tok, "||") == 0){
-                cmds[cmdCounter].separator = "||";
-                tok = strtok(NULL, delim);
-                break;
-            }
-            cmds[cmdCounter].args[argCounter] = strdup(tok);
-            tok = strtok(NULL, delim);
-            argCounter++;
-        }
-        argCounter = 0;
-        cmdCounter++;
-        asnCounter++;
     }
 }

@@ -42,13 +42,18 @@ bool runBuiltIn(const char *cmd, char *args[]){
     }
     else if ( strcmp(cmd, "export") == 0){
         if ( args[1] != NULL){
-            printf("%s\n", args[0]);
             for(int i = 1; args[i] != NULL; i++){
-                char *s = strchr(args[1], '=');
-                char *v = s + 1;
-                char n[256];
-                strncpy(n, args[1], s - args[1]);
-                setenv(n, v, 1);
+                if(strchr(args[i], '=') != NULL){
+                    char *s = strchr(args[i], '=');
+                    char *v = s + 1;
+                    char n[256];
+                    strncpy(n, args[i], s - args[1]);
+                    setenv(n, v, 1);
+                }
+                else {
+                    if(getVarVal(args[i]) != NULL)
+                        setenv(args[i], getVarVal(args[i]), 1);
+                }
             }
         }
         else {
