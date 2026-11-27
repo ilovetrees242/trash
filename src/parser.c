@@ -100,6 +100,11 @@ void parseTokens(char input[]){
                 tok = strtok(NULL, delim);
                 break;
             }
+            else if(tok[0] == '|'){
+                cmds[cmdCounter].separator = "|";
+                tok = strtok(NULL, delim);
+                break;
+            }
             cmds[cmdCounter].args[argCounter] = strdup(tok);
             tok = strtok(NULL, delim);
             argCounter++;
