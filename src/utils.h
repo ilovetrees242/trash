@@ -2,6 +2,7 @@
 
 // Logging
 void logErr(const char* msg);
+void logMsg(const char* msg);
 
 // Variables
 bool setVarVal(const char* varName, const char* varVal);

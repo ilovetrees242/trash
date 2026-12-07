@@ -10,6 +10,9 @@ size_t homedir_length;
 void logErr(const char* msg){
     fprintf(stderr, "\033[1;31merror: \033[0m%s\n", msg);
 }
+void logMsg(const char* msg){
+    fprintf(stderr, "\033[1;34minfo: \033[0m%s\n", msg);
+}
 
 int initVariables(){
     struct passwd *pw = getpwuid(geteuid());  

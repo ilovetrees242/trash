@@ -9,9 +9,11 @@
 #include "types.h"
 #include "utils.h"
 
+void executePipeline(Command *cmds, const uint32_t pipeCount);
+
 void execute(const char* input){ 
     int status;
-    char exitBuffer[4] = ""; 
+    char exitBuffer[3] = ""; 
     char errBuffer[256] = "";
 
     Command *cmds = getCommands();
@@ -23,40 +25,27 @@ void execute(const char* input){
     parseTokens(strdup(input));
     // mkdir -p test && cd test
     for(int i = 0; cmds[i].cmd != NULL; i++){
+        if(cmds[i].separator != NULL && cmds[i].separator[0] == '|'){
+            uint32_t pipeCount = 0;
+
+            if(cmds[i+1].cmd == NULL){
+                logErr("[pipeline failure] missing command after pipe");
+                setVarVal("?", "2");
+                break;
+            }
+
+            for(int j = i; cmds[j].separator != NULL && cmds[j].separator[0] == '|'; j++){
+                pipeCount++;
+            }
+            i+=pipeCount;
+            executePipeline(cmds, pipeCount);
+            continue;
+        }
         if(!runBuiltIn(cmds[i].cmd, cmds[i].args)){
             pid_t pid = fork();
             if ( pid == 0 ){
-                if(cmds[i].separator != NULL && cmds[i].separator[0] == '|'){
-                    int totalPipes = 0;
-                    int **pipes;
-                    for(int j = i; cmds[j].separator != NULL; j++){
-                        if(cmds[j].separator[0] == '|') totalPipes++;
-                    }
-                    pipes = malloc(sizeof(int) * (size_t) totalPipes);
-                    for(int j = 0; j < sizeof(pipes) / sizeof(pipes[0]); j++){
-                        pipes[i] = malloc(sizeof(int) * 2);
-                        pipe(pipes[i]);
-                    }
-                    
-                    for(int j = i; cmds[j].cmd != NULL; j++){
-                        if ( cmds[j].separator[0] != '|' ) break;
-                        if ( j != i ) dup2(pipes[0][0], STDIN_FILENO ) 
-                        if ( cmds[j+1].separator != NULL ) dup2(pipes[0][1], STDOUT_FILENO)
-
-                        for(int k = 0; k < totalPipes; k++){
-                            close(pipes[k][0]);
-                            close(pipes[k][1]);
-                        }
-                    }
-
-                    for(int j = 0; j < sizeof(pipes) / sizeof(pipes[0]); j++){
-                        free(pipes[i]);
-                    }
-                    free(pipes);
-                }
-                
                 execvp(cmds[i].cmd, cmds[i].args);
-                if(errno == 2){
+                if(errno == ENOENT){
                     snprintf(errBuffer, sizeof(errBuffer), "%s: command not found", cmds[i].cmd);
                     logErr(errBuffer);
                     exit(127);
@@ -68,8 +57,9 @@ void execute(const char* input){
                     snprintf(exitBuffer, sizeof(exitBuffer), "%d", WEXITSTATUS(status));
                     setVarVal("?", exitBuffer);
                     if(cmds[i].separator != NULL){
-                        if(strcmp(cmds[i].separator, "&&") == 0 && WEXITSTATUS(status) != 0 ||
-                           strcmp(cmds[i].separator, "||") == 0 && WEXITSTATUS(status) == 0
+                        int exitStatus = strtol(getVarVal("?"), NULL, 10);
+                        if(strcmp(cmds[i].separator, "&&") == 0 && exitStatus != 0 ||
+                           strcmp(cmds[i].separator, "||") == 0 && exitStatus == 0
                         )
                             i++;
                     }
@@ -80,4 +70,51 @@ void execute(const char* input){
     for(int i = 0; assignments[i].name != NULL; i++){
         setVarVal(assignments[i].name, assignments[i].value);
     }
+}
+
+void executePipeline(Command *cmds, const uint32_t pipeCount){
+    int **pipes;
+    int status;
+    char pipeExitBuffer[3];
+    
+    pid_t pids[pipeCount + 1];
+    pipes = malloc(sizeof(*pipes) * pipeCount);
+    for(int i = 0; i < pipeCount; i++){
+        pipes[i] = malloc(sizeof(int) * 2);
+        pipe(pipes[i]);
+    }
+    for(int i = 0; i <= pipeCount; i++){
+        pids[i] = fork();
+        if ( pids[i] == 0 ){
+            if ( i > 0 ) dup2(pipes[i - 1][0], STDIN_FILENO);
+            if ( i != pipeCount) dup2(pipes[i][1], STDOUT_FILENO);
+
+            for(int j = 0; j < pipeCount; j++){
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+
+            if (!runBuiltIn(cmds[i].cmd, cmds[i].args)){
+                execvp(cmds[i].cmd, cmds[i].args);
+                if(errno == ENOENT){
+                    char errBuffer[256];
+                    snprintf(errBuffer, sizeof(errBuffer), "[pipe failure] %s: command not found", cmds[i].cmd);
+                    logErr(errBuffer);
+                    exit(127);
+                }
+            }
+        }
+    }
+    for(int i = 0; i < pipeCount; i++){
+        close(pipes[i][0]);
+        close(pipes[i][1]);
+    }
+    for(int i = 0; i <= pipeCount; i++){
+        waitpid(pids[i], &status, 0);
+        if(WIFEXITED(status)){
+            snprintf(pipeExitBuffer, sizeof(pipeExitBuffer), "%d", WEXITSTATUS(status));
+            setVarVal("?", pipeExitBuffer);
+        }
+    }
+    free(pipes);
 }
