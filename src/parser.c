@@ -9,7 +9,7 @@
 Command cmds[256];
 Assignment assignments[256];
 
-char* parseInput(char *input){
+char* parseInput(const char *input){
     // Non quoted example : cd ~/Downloads/$SRC/test && echo $SRC
     // Single quoted example : echo '$150'
     // Double quoted echo "Steinway & Sons"

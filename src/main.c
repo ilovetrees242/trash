@@ -20,11 +20,11 @@ char buffer[128] = "";
 char *shellName = "";
 
 extern char* user;
+extern char* hostname;
 
 int main(int argc, char *argv[]){
 
     int     status;
-    int     scriptfd = -1;
     char    wd[256];
     char    prompt[384] = "";
     char    *input;
@@ -37,21 +37,23 @@ int main(int argc, char *argv[]){
     if(argv[1] != NULL){
         char line[256];
         FILE *script = fopen(argv[1], "r+");
-        if(script == NULL)
-            logErr("error while opening file");
+        if(script == NULL){
+            if(errno == ENOENT){
+                logErr("\033[1;33m[script execution]\033[0m %s: %s\n", argv[1], strerror(errno));
+                return 127;
+            }
+        }
         while(fgets(line, sizeof(line), script) != NULL){
             line[strlen(line) - 1] = '\0';
-            execute(line);
+            execute(parseInput(line));
         }
         fclose(script);
         exit(0);
     }
 
     while ( true ) {
-        if(scriptfd == -1){
-            getcwd(wd, 256);
-            snprintf(prompt, sizeof(prompt), "[ %s | %s ]$ ", user, wd);
-        }
+        getcwd(wd, sizeof(wd));
+        snprintf(prompt, sizeof(prompt), "%s@%s %s $ ", user, hostname, parseInput(strdup(wd)));
 
         input = readline(prompt);
 

@@ -29,9 +29,7 @@ bool runBuiltIn(const char *cmd, char *args[]){
         if ( args[1] != NULL ){
             chdir(args[1]);
             if(errno != 0){
-                char buffer[256] = "";
-                snprintf(buffer, sizeof(buffer), "trash: %s: %s", shellName, args[1], strerror(errno));
-                logErr(buffer);
+                logErr("\033[1;33m%s: %s: %s:\033[0m\n", shellName, args[1], strerror(errno));
                 snprintf(exitBuffer, sizeof(exitBuffer), "%d", errno);
                 setVarVal("?", exitBuffer);
             }

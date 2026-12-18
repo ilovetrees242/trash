@@ -29,7 +29,7 @@ void execute(const char* input){
             uint32_t pipeCount = 0;
 
             if(cmds[i+1].cmd == NULL){
-                logErr("[pipeline failure] missing command after pipe");
+                logErr("\033[1;33m[pipeline failure]\033[0m missing command after pipe\n");
                 setVarVal("?", "2");
                 break;
             }
@@ -46,7 +46,7 @@ void execute(const char* input){
             if ( pid == 0 ){
                 execvp(cmds[i].cmd, cmds[i].args);
                 if(errno == ENOENT){
-                    snprintf(errBuffer, sizeof(errBuffer), "%s: command not found", cmds[i].cmd);
+                    snprintf(errBuffer, sizeof(errBuffer), "%s: command not found\n", cmds[i].cmd);
                     logErr(errBuffer);
                     exit(127);
                 }
@@ -98,7 +98,7 @@ void executePipeline(Command *cmds, const uint32_t pipeCount){
                 execvp(cmds[i].cmd, cmds[i].args);
                 if(errno == ENOENT){
                     char errBuffer[256];
-                    snprintf(errBuffer, sizeof(errBuffer), "[pipe failure] %s: command not found", cmds[i].cmd);
+                    snprintf(errBuffer, sizeof(errBuffer), "\033[1;33m[pipe failure]\033[0m %s: command not found", cmds[i].cmd);
                     logErr(errBuffer);
                     exit(127);
                 }
